@@ -28,6 +28,7 @@ WAVES = [
     ("wave5c", "W5c", "Home – bands and suspension trainer"), ("pistol", "P", "Pistol squat ladder"),
     ("addons", "A", "Strength add-ons"), ("cardioadd", "K", "Cardio add-ons"),
     ("wave6", "W6", "Programme lifts"),
+    ("wave7", "W7", "Stretches"),
 ]
 
 def read(*p):

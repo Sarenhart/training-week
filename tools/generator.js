@@ -877,3 +877,45 @@ function platesOnly(P) {
   return P;
 }
 generatePlan = function (a) { return platesOnly(finalizePlan(_genBeforeFinal(a), a)); };
+
+// ===== Stretching after the workout (Christian 2026-12-08): a setup choice per programme, always on top of the chosen time, no skip.
+// ~6 stretches for the muscles the workout trained, 30 s (per side where it applies); not in the extra session.
+const STRETCH = {   // name: [per side, floor, kneeling]
+  "Chest stretch": [true], "Doorway chest opener": [false], "Lat stretch": [false], "Cross-body shoulder stretch": [true],
+  "Overhead triceps stretch": [true], "Wall biceps stretch": [true], "Child's pose": [false, true, true], "Knees-to-chest": [false, true],
+  "Standing quad stretch": [true], "Half-kneeling hip-flexor stretch": [true, true, true], "Standing hip-flexor stretch": [true],
+  "Hamstring stretch": [true], "Figure-4 glute stretch": [true], "Side lunge stretch": [true], "Calf stretch": [true]
+};
+const STRETCH_FOR = { chest: ["Chest stretch"], shoulders: ["Doorway chest opener"], rear: ["Cross-body shoulder stretch"], back: ["Lat stretch"],
+  biceps: ["Wall biceps stretch"], triceps: ["Overhead triceps stretch"], thighs: ["Standing quad stretch"], ham: ["Hamstring stretch"],
+  glutes: ["Figure-4 glute stretch"], calves: ["Calf stretch"], core: ["Knees-to-chest"],
+  cardio: ["Standing quad stretch", "Hamstring stretch", "Calf stretch", "Figure-4 glute stretch"] };
+const STRETCH_FAMILY = n => /chest stretch|chest opener/i.test(n) ? "chest" : /^Lat stretch|Child's pose/.test(n) ? "back" : /hip-flexor/.test(n) ? "hipflexor" : n;
+const STRETCH_FILL = ["Hamstring stretch", "Calf stretch", "Figure-4 glute stretch", "Chest stretch", "Lat stretch", "Child's pose", "Side lunge stretch"];
+function stretchesFor(w, a) {
+  const old = (obAge(a) || 30) >= 65, knees = (a.easy || []).includes("Knees"), score = {};
+  for (const x of w.exercises) {
+    const m = /^Warm-up/.test(x.name) ? null : x.unit === "min" || /^Cool-down$|^Finisher/.test(x.name) ? (x.optional ? null : "cardio") : EX[x.name]?.m;
+    if (m && STRETCH_FOR[m]) score[m] = (score[m] || 0) + (m === "cardio" ? 4 : x.sets || 1);
+  }
+  const have = new Set(w.exercises.map(x => x.name)), out = [];
+  const fix = n => (knees || old) && n === "Half-kneeling hip-flexor stretch" ? "Standing hip-flexor stretch" : (knees || old) && n === "Child's pose" ? "Lat stretch" : n;
+  const add = (n, max = 6) => { n = fix(n); if (out.length < max && !have.has(n) && !(old && STRETCH[n][1]) && !out.some(o => STRETCH_FAMILY(o) === STRETCH_FAMILY(n))) out.push(n); };
+  const ranked = Object.keys(score).sort((p, q) => score[q] - score[p]);
+  for (const m of ranked) STRETCH_FOR[m].forEach(n => add(n, 5));
+  add("Half-kneeling hip-flexor stretch");                      // every session: most of us sit a lot
+  STRETCH_FILL.forEach(n => add(n));
+  return out.sort((p, q) => (STRETCH[p][1] ? 1 : 0) - (STRETCH[q][1] ? 1 : 0));   // standing first, floor last
+}
+function addStretches(P, a) {
+  if (a.stretch !== "Yes") return P;
+  P.stretch = true;
+  P.phases.forEach((ph, pi) => Object.entries(ph.workouts).forEach(([key, w]) => {
+    if (key === "c") return;
+    for (const n of stretchesFor(w, a)) w.exercises.push({ name: n, lib: n, sets: 1, reps: 30, kg: 0, rest: 0, inc: 0, unit: "sec", stretch: true, perSide: STRETCH[n][0],
+      id: `s${pi + 1}${key}-${n.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 28)}` });
+  }));
+  return P;
+}
+const _genBeforeStretch = generatePlan;
+generatePlan = function (a) { return addStretches(_genBeforeStretch(a), a); };

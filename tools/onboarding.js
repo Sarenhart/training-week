@@ -37,7 +37,7 @@ function saveProfile(p) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify
 function defaultAnswers() {
   const reg = (navigator.language || "").split("-")[1] || "";
   return { units: ["US", "LR", "MM"].includes(reg.toUpperCase()) ? "imperial" : "metric", weight: "", height: "", ft: "", inch: "", sex: null, year: "",
-    meas: {}, goal: null, shape: null, level: null, days: null, time: null, where: null, easy: [], kit: [], machine: null, dbMax: 10, anchor: null, focus: [] };
+    meas: {}, goal: null, shape: null, level: null, days: null, time: null, where: null, easy: [], kit: [], machine: null, dbMax: 10, anchor: null, focus: [], stretch: null };
 }
 const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? null : n; };
 // stored in metric; imperial only for display/entry
@@ -87,7 +87,7 @@ function obCanGo(step, a) {
   if (step === "about") { const { kg, cm } = obMetric(a), age = obAge(a); return !!(a.sex && age && age >= 18 && age < 110 && (!num(a.weight) || kg) && (cm || (!num(a.height) && !num(a.ft) && !num(a.inch)))); }   // weight and height are optional
   if (step === "goal") return !!a.goal;
   if (step === "shape") return !!a.shape;
-  if (step === "week") return !!(a.level && a.days && a.time && a.where && (a.goal !== "Cardio" || a.machine));
+  if (step === "week") return !!(a.level && a.days && a.time && a.stretch && a.where && (a.goal !== "Cardio" || a.machine));
   if (step === "home") return a.kit.length === 0 || !needsAnchor(a) || a.anchor !== null;
   return true;
 }
@@ -148,6 +148,7 @@ function obView() {
       ${one("days", "Workouts per week", "plus an extra session", [2, 3, 4])}
       ${a.goal === "Balance" && (obAge(a) || 0) >= 65 && a.days === 2 ? `<div class="obfit" role="note"><p>For balance, 3 days a week is recommended at 65+ – frequent practice gives the best protection against falls.</p><button type="button" class="btn small" data-act="obone" data-k="days" data-v="3">Switch to 3 days</button></div>` : ""}
       ${one("time", "Time per workout", "", ["30 min", "45 min", "60 min"])}
+      ${one("stretch", "Stretching after each workout", a.goal === "Balance" ? "+10 min" : "+10 min · recommended", ["Yes", "No"])}
       ${one("where", "Where you train", "home: tick your equipment next", ["Gym", "Home"])}
       ${a.goal === "Cardio" ? one("machine", "Preferred cardio machine", "the rower, air bike, ski machine and running open up in later phases", ["Bike", "Cross-trainer", "Incline treadmill walk", "Stair climber", "Air bike", "Ski machine", "Rower", "Running"]) : ""}
       <div class="obrow col"><span class="oblbl">Go easy on <span class="muted">· pick any</span></span><div class="obchips">${["Knees", "Back", "Shoulders", "Wrists"].map(v => chipB(a.easy.includes(v), "obeasy", v, v)).join("")}${chipB(a.easy.length === 0, "obeasy", "", "Nothing")}</div></div>
@@ -175,7 +176,7 @@ function obView() {
       ${nav()}`;
   } else if (step === "plan") {
     const d = directionOf(a), names = WEEK_NAMES[a.goal][a.days], fl = a.focus.map(f => MUSCLES.find(m => m[0] === f)[1]);
-    const chips = [a.goal, a.shape, a.days + " workouts a week", a.time, a.where, a.level + " experience"].concat(a.easy.map(e => "Easy on " + e.toLowerCase())).concat(fl.map(f => "Focus: " + f));
+    const chips = [a.goal, a.shape, a.days + " workouts a week", a.time + (a.stretch === "Yes" ? " + 10 min stretching" : ""), a.where, a.level + " experience"].concat(a.easy.map(e => "Easy on " + e.toLowerCase())).concat(fl.map(f => "Focus: " + f));
     h += `<header class="top"><div><div class="eyebrow">Plan ready</div><h1>Your 12-week plan</h1></div></header>
       <div class="obchips static">${chips.map(c => `<span class="pill">${esc(c)}</span>`).join("")}</div>
       ${d ? `<div class="card obdir"><div class="eyebrow">Your direction</div><h2>${esc(d)}</h2><p>${esc(DIRECTIONS[d])}</p></div>` : ""}
