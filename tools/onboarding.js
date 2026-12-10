@@ -87,7 +87,7 @@ function obCanGo(step, a) {
   if (step === "about") { const { kg, cm } = obMetric(a), age = obAge(a); return !!(a.sex && age && age >= 18 && age < 110 && (!num(a.weight) || kg) && (cm || (!num(a.height) && !num(a.ft) && !num(a.inch)))); }   // weight and height are optional
   if (step === "goal") return !!a.goal;
   if (step === "shape") return !!a.shape;
-  if (step === "week") return !!(a.level && a.days && a.time && a.stretch && a.where && (a.goal !== "Cardio" || a.machine));
+  if (step === "week") return !!(a.level && a.days && a.time && a.where && (a.goal !== "Cardio" || a.machine));
   if (step === "home") return a.kit.length === 0 || !needsAnchor(a) || a.anchor !== null;
   return true;
 }
@@ -148,7 +148,7 @@ function obView() {
       ${one("days", "Workouts per week", "plus an extra session", [2, 3, 4])}
       ${a.goal === "Balance" && (obAge(a) || 0) >= 65 && a.days === 2 ? `<div class="obfit" role="note"><p>For balance, 3 days a week is recommended at 65+ – frequent practice gives the best protection against falls.</p><button type="button" class="btn small" data-act="obone" data-k="days" data-v="3">Switch to 3 days</button></div>` : ""}
       ${one("time", "Time per workout", "", ["30 min", "45 min", "60 min"])}
-      ${one("stretch", "Stretching after each workout", a.goal === "Balance" ? "+10 min" : "+10 min · recommended", ["Yes", "No"])}
+      <div class="obrow col"><span class="oblbl">Stretching${a.goal === "Balance" ? "" : ` <span class="muted">· recommended</span>`}</span><div class="obchips">${chipB(a.stretch === "Yes", "obstretch", "Yes", "Add stretching after each workout (+10 min)")}</div></div>
       ${one("where", "Where you train", "home: tick your equipment next", ["Gym", "Home"])}
       ${a.goal === "Cardio" ? one("machine", "Preferred cardio machine", "the rower, air bike, ski machine and running open up in later phases", ["Bike", "Cross-trainer", "Incline treadmill walk", "Stair climber", "Air bike", "Ski machine", "Rower", "Running"]) : ""}
       <div class="obrow col"><span class="oblbl">Go easy on <span class="muted">· pick any</span></span><div class="obchips">${["Knees", "Back", "Shoulders", "Wrists"].map(v => chipB(a.easy.includes(v), "obeasy", v, v)).join("")}${chipB(a.easy.length === 0, "obeasy", "", "Nothing")}</div></div>
@@ -258,6 +258,7 @@ function obClick(a, b) {
     case "obeasy": { const v = b.dataset.v; A.easy = !v ? [] : A.easy.includes(v) ? A.easy.filter(x => x !== v) : A.easy.concat(v); break; }
     case "obkit": { const v = b.dataset.v; A.kit = A.kit.includes(v) ? A.kit.filter(x => x !== v) : A.kit.concat(v); if (!needsAnchor(A)) A.anchor = null; break; }
     case "obnokit": A.kit = []; A.anchor = null; break;
+    case "obstretch": A.stretch = A.stretch === "Yes" ? null : "Yes"; break;
     case "obanchor": A.anchor = b.dataset.v === "yes"; break;
     case "obdb": A.dbMax = Math.max(1, Math.min(60, A.dbMax + parseFloat(b.dataset.d))); break;
     case "obfocus": { const v = b.dataset.v; A.focus = A.focus.includes(v) ? A.focus.filter(x => x !== v) : A.focus.length < focusMax(A) ? A.focus.concat(v) : A.focus; break; }
