@@ -18,7 +18,7 @@ const GUIDES = {
     avoid: ["Pulling on the elbow joint itself.", "Turning the body with the arm.", "Shrugging."]
   },
   "Overhead triceps stretch": {
-    steps: ["Lift one arm up beside the ear.", "Bend the elbow and let the hand drop down the back.", "For more stretch, ease the elbow back with the other hand.", "Hold and breathe, then switch."],
+    steps: ["Lift both arms and fold them over your head.", "Let one hand drop down the back, elbow pointing up.", "Rest the other hand on that elbow and ease it back.", "Hold and breathe, then switch."],
     avoid: ["Pushing the head forward.", "Arching the lower back."]
   },
   "Wall biceps stretch": {
