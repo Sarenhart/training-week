@@ -40,13 +40,13 @@ function crossBody(u) {
 
 // overhead triceps stretch: right elbow up beside the head, hand down the back; left hand eases the elbow back
 function tricepsStretch(u) {
-  const J = {}, k = sk(u), k1 = sm(clamp01(k / 0.5)), k2 = sm(clamp01((k - 0.4) / 0.6));
-  trunk(J, [0, 86, 0], [0, 1, 0]);
+  const J = {}, k = sk(u), k1 = sm(clamp01(k / 0.5)), k2 = sm(clamp01((k - 0.45) / 0.55));
+  trunk(J, [0, 86, 0], [0, 1, 0], [0, 0, 1], V.norm([0.25, 1, 0]));
   stand(J);
-  const th = rad(lerpN(-90, 100, k1)), up = V.norm([Math.cos(th), Math.sin(th), -0.12 * k1]);   // the arm rises forward and up
+  const th = rad(lerpN(-88, 98, k1)), up = V.norm([Math.cos(th), Math.sin(th), 0.04]);   // the arm rises forward and up beside the ear
   J.elbR = V.add(J.shoR, V.mul(up, 32));
-  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(up, V.norm([-0.5, -0.85, -0.15]), k2)), 30));   // then the hand drops down the back
-  arm(J, "L", V.lerp(V.add(J.hipL, [4, -6, -8]), V.add(J.elbR, [5, -3, -3]), k2), [1, -0.6, -0.4]);
+  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(up, V.norm([-0.22, -0.95, -0.2]), k2)), 30));   // then the hand drops down behind the head
+  hangArm(J, "L", -1);   // a clean picture: the stretching arm only (the guide mentions the other hand)
   return { items: [...floor3(-50, 50, 50), ...body3(J, "all")], J };
 }
 
@@ -137,7 +137,7 @@ function kneesToChest(u) {
   for (const [sd, zz] of SIDES) {
     const kn = V.lerp([30, 36, 11 * zz], [-16, 38, 11 * zz], k), an = V.lerp([40, 1, 11 * zz], [14, 16, 11 * zz], k);
     setLeg(J, sd, kn, an, V.lerp([10, 0, 0], [10, 4, 0], k));
-    arm(J, sd, V.lerp([-14, 3, 26 * zz], V.add(V.lerp(kn, an, .3), [0, 4, 3 * zz]), k), [0.2, 0.6, zz]);
+    arm(J, sd, V.lerp([-14, 3, 26 * zz], V.add(V.lerp(kn, an, .5), [0, 3, 4 * zz]), k), [0.4, 0.15, zz]);   // hands round the shins, elbows out to the sides
   }
   return { items: [...floor3(-90, 70, 40), mat(-80, 60, -24, 24), ...body(J)], J };
 }
@@ -184,7 +184,7 @@ const SAMPLES = {
     frame: latStretch, cues: [{ when: "all", pt: J => J.pelvis, text: "Hips back" }] },
   "st-cross": { cap: ["Arm straight across the chest", "Pull it in above the elbow, hold"], cam: camera(-58, 10, 118, 206, 0.9), dur: 8000, loop: true,
     frame: crossBody, cues: [{ when: "all", pt: J => J.shoR, text: "Shoulder down" }] },
-  "st-tri": { cap: ["Elbow up, hand down the back", "Other hand eases the elbow back, hold"], cam: camera(74, 8, 118, 300, 1.45), dur: 8000, loop: true,
+  "st-tri": { cap: ["Arm up beside the ear", "Bend the elbow, hand down the back, hold"], cam: camera(14, 8, 118, 300, 1.45), dur: 8000, loop: true,
     frame: tricepsStretch, cues: [{ when: "all", pt: J => J.head, text: "Head stays up" }] },
   "st-bi": { cap: ["Palm flat on the wall, arm straight", "Turn the body away, hold"], cam: camera(-40, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: bicepsStretch, cues: [{ when: "all", pt: J => J.wriL, text: "Arm straight" }] },
@@ -200,7 +200,7 @@ const SAMPLES = {
     frame: figure4, cues: [{ when: "all", pt: J => J.chest, text: "Long back" }] },
   "st-side": { cap: ["Feet wide, toes forward", "Sit into one hip, other leg long, hold"], cam: camera(-70, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: sideLunge, cues: [{ when: "all", pt: J => J.ankR, text: "Foot flat" }] },
-  "st-ktc": { cap: ["Lying on your back", "Hug both knees in, breathe"], cam: camera(-24, 22, 128, 170, 1), dur: 8000, loop: true,
+  "st-ktc": { cap: ["Lying on your back", "Hug both knees in, breathe"], cam: camera(-10, 16, 132, 190, 1.3), dur: 8000, loop: true,
     frame: kneesToChest, cues: [{ when: "all", pt: J => J.pelvis, text: "Lower back long" }] },
   "st-door": { cap: ["Forearms on the uprights", "Step through until the chest opens, hold"], cam: camera(-42, 10, 118, 206, 0.84), dur: 8000, loop: true,
     frame: doorwayOpener, cues: [{ when: "all", pt: J => J.chest, text: "Chest forward" }] },
