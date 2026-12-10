@@ -39,14 +39,19 @@ function crossBody(u) {
 }
 
 // overhead triceps stretch: right elbow up beside the head, hand down the back; left hand eases the elbow back
-function tricepsStretch(u) {
+function tricepsStretch(u) {   // matched to Christian's photos (2026-12-10)
   const J = {}, k = sk(u), k1 = sm(clamp01(k / 0.5)), k2 = sm(clamp01((k - 0.45) / 0.55));
-  trunk(J, [0, 86, 0], [0, 1, 0], [0, 0, 1], V.norm([0.25, 1, 0]));
+  trunk(J, [0, 86, 0], [0, 1, 0], [0, 0, 1], V.norm([0.12 + 0.2 * k2, 1, 0]));   // chin drops a little in the hold
   stand(J);
-  const th = rad(lerpN(-88, 98, k1)), up = V.norm([Math.cos(th), Math.sin(th), 0.04]);   // the arm rises forward and up beside the ear
-  J.elbR = V.add(J.shoR, V.mul(up, 32));
-  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(up, V.norm([-0.22, -0.95, -0.2]), k2)), 30));   // then the hand drops down behind the head
-  hangArm(J, "L", -1);   // a clean picture: the stretching arm only (the guide mentions the other hand)
+  const upper = (zz, top) => { const th = rad(lerpN(-90, top, k1)), o = V.norm([0.35, 0, zz]); return V.norm(V.add(V.mul(o, Math.cos(th)), [0, Math.sin(th), 0])); };
+  // phase 1: both arms rise, elbows up, forearms folded over the head
+  J.elbR = V.add(J.shoR, V.mul(upper(1, 84), 32));
+  const fR1 = V.norm(V.lerp([0.1, -1, 0], [0.1, 0.12, -1], k1));
+  // phase 2: the stretching hand drops down behind the head, the elbow points up
+  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(fR1, V.norm([-0.35, -0.9, -0.25]), k2)), 30));
+  const elbL1 = V.add(J.shoL, V.mul(upper(-1, 62), 32)), wriL1 = V.add(elbL1, V.mul(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.05, 1], k1)), 30));
+  const J2 = { shoL: J.shoL }; arm(J2, "L", V.add(J.elbR, [0, 3, -2]), [0.1, 0.6, -1]);   // the other hand rests on the elbow
+  J.elbL = V.lerp(elbL1, J2.elbL, k2); J.wriL = V.lerp(wriL1, J2.wriL, k2);
   return { items: [...floor3(-50, 50, 50), ...body3(J, "all")], J };
 }
 
@@ -184,7 +189,7 @@ const SAMPLES = {
     frame: latStretch, cues: [{ when: "all", pt: J => J.pelvis, text: "Hips back" }] },
   "st-cross": { cap: ["Arm straight across the chest", "Pull it in above the elbow, hold"], cam: camera(-58, 10, 118, 206, 0.9), dur: 8000, loop: true,
     frame: crossBody, cues: [{ when: "all", pt: J => J.shoR, text: "Shoulder down" }] },
-  "st-tri": { cap: ["Arm up beside the ear", "Bend the elbow, hand down the back, hold"], cam: camera(14, 8, 118, 300, 1.45), dur: 8000, loop: true,
+  "st-tri": { cap: ["Both arms up, elbows bent", "One hand down the back, other on the elbow, hold"], cam: camera(80, 8, 118, 300, 1.45), dur: 8000, loop: true,
     frame: tricepsStretch, cues: [{ when: "all", pt: J => J.head, text: "Head stays up" }] },
   "st-bi": { cap: ["Palm flat on the wall, arm straight", "Turn the body away, hold"], cam: camera(-40, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: bicepsStretch, cues: [{ when: "all", pt: J => J.wriL, text: "Arm straight" }] },
