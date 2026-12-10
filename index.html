@@ -171,7 +171,7 @@ h2{font-family:var(--display);font-weight:700;font-size:24px;margin:0;line-heigh
 .feelit b{font-weight:600}
 .setbox{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 .setbox.done{border:2px solid var(--done)}
-.findnote{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:8px 0 0}.newtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 6px;vertical-align:middle}.findban b{font-weight:700}
+.wrow.skip .wbtn{opacity:.55}.findnote{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:8px 0 0}.newtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 6px;vertical-align:middle}.findban b{font-weight:700}
 .setbox.cd{border:2px solid #d9611a}.setbox.cd .setmain{background:#d9611a;color:#fff}.setbox.cd .setmain small,.setbox.cd .of{color:#fff}
 .arr{height:26px;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0}
 .arr.up{border-bottom:1px solid var(--line)}
@@ -1647,8 +1647,14 @@ function workout(week, k) {                           // "Just today" swaps live
   return { ...wo, exercises: wo.exercises.map(e => sw[e.id] ? { ...e, ...sw[e.id] } : e) };
 }
 const isDone = (w, k) => !!S.logs[logId(w, k)]?.finished;
+// a started week has 7 days (Christian 2026-12-03): counted from the first logged set; after that the workouts left are skipped
+function weekStart(w) {
+  return WK.map(k => S.logs[logId(w, k)]).filter(l => l && (l.finished || Object.values(l.sets || {}).some(a => a.some(x => x.done)))).map(l => l.date).filter(Boolean).sort()[0] || null;
+}
+function weekOver(w) { const s = weekStart(w); return !!s && dayDiff(s, today()) >= 7; }
+const weekClosed = w => !REQ.every(k => isDone(w, k)) && weekOver(w);
 function currentWeek() {
-  for (let w = 1; w <= totalWeeks(); w++) if (!REQ.every(k => isDone(w, k))) return w;
+  for (let w = 1; w <= totalWeeks(); w++) if (!REQ.every(k => isDone(w, k)) && !weekOver(w)) return w;
   return totalWeeks();
 }
 // where the app opens: the current week – unless the extra was planned for last week ("Yes, this week") and isn't done,
@@ -1656,8 +1662,8 @@ function currentWeek() {
 function startWeek() {
   const cw = currentWeek(), pw = cw - 1, plan = typeof jget === "function" ? jget("tw.weekdone")[pw] : null;
   const bonus = typeof jget === "function" ? jget("tw.bonus")[pw] : null;
-  if (pw >= 1 && plan === "extra" && WK.includes("c") && !isDone(pw, "c") && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
-  if (pw >= 1 && bonus && !bonus.done && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
+  if (pw >= 1 && plan === "extra" && WK.includes("c") && !isDone(pw, "c") && !weekOver(pw) && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
+  if (pw >= 1 && bonus && !bonus.done && !weekOver(pw) && !WK.some(k => S.logs[logId(cw, k)])) return [pw, "c"];
   return [cw, nextWorkout(cw)];
 }
 function nextWorkout(w) { return REQ.find(k => !isDone(w, k)) || "c"; }
@@ -1803,6 +1809,9 @@ const ARROW_UP = `<svg width="22" height="9" viewBox="0 0 24 12" fill="none" str
 const ARROW_DN = `<svg width="22" height="9" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5l9 7 9-7"/></svg>`;
 // Which muscle the user should feel working – first match wins (specific names before general ones)
 const FEEL_IN = [
+  [/^Chest stretch|Doorway chest opener/i, "Chest"], [/^Lat stretch|Child's pose/i, "Lats and back"], [/Cross-body shoulder stretch/i, "Back of the shoulder"],
+  [/Overhead triceps stretch/i, "Triceps"], [/Wall biceps stretch/i, "Biceps"], [/Knees-to-chest/i, "Lower back"], [/quad stretch/i, "Front thighs"],
+  [/hip-flexor stretch/i, "Front of the hip"], [/^Hamstring stretch/i, "Back of the thighs"], [/Figure-4/i, "Glutes"], [/Side lunge stretch/i, "Inner thighs"], [/^Calf stretch/i, "Calves"],
   [/bike|rower|walk|jog|run|cardio|interval|ski machine|stair|jump rope/i, ""],
   [/hamstring curl|leg curl|nordic/i, "Back of the thighs"],
   [/romanian|rdl|good.?morning/i, "Back of the thighs and glutes"],
@@ -1856,13 +1865,14 @@ function todayView() {
   let h = head(`Week ${w} of ${tw} · Phase ${pi + 1} ${ph.name}`, wo.name) + wrapCard() + backupReminder();
   // week checklist
   h += `<div class="weekcard"><div class="weeknav">
-      <span class="wt">Week ${w}${w === cur ? "<small>this week</small>" : w < cur ? "<small>done</small>" : ""}</span>
+      <span class="wt">Week ${w}${w === cur ? "<small>this week</small>" : w < cur && !weekClosed(w) ? "<small>done</small>" : ""}</span>
       <span class="row" style="gap:6px"><button class="navbtn" data-act="wprev" aria-label="Previous week" ${w <= 1 ? "disabled" : ""}>‹</button><button class="navbtn" data-act="wnext" aria-label="Next week" ${w >= tw ? "disabled" : ""}>›</button></span></div>`;
   WK.forEach(key => {
     const o = workout(w, key), l = S.logs[logId(w, key)], done = !!l?.finished;
     const st = l ? stats(l) : null;
-    const sub = done ? `Done ${l.finishedAt ? shortDate(l.finishedAt.slice(0, 10)) : ""}` : st && st.done ? `${st.done} of ${st.total} sets logged` : key === "c" ? "Optional cardio day" : `${o.exercises.length} exercises`;
-    h += `<div class="wrow ${key === k ? "sel" : ""}">
+    const skipped = !done && key !== "c" && weekClosed(w);
+    const sub = done ? `Done ${l.finishedAt ? shortDate(l.finishedAt.slice(0, 10)) : ""}` : skipped ? "Skipped" : st && st.done ? `${st.done} of ${st.total} sets logged` : key === "c" ? "Optional cardio day" : `${o.exercises.length} exercises`;
+    h += `<div class="wrow ${key === k ? "sel" : ""}${skipped ? " skip" : ""}">
       <button class="check ${done ? "on" : ""}" data-act="check" data-k="${key}" id="chk-${key}" aria-pressed="${done}" aria-label="Mark ${wLabel(key)} ${done ? "not done" : "done"}">✓</button>
       <button class="wbtn" data-act="pickw" data-k="${key}" id="wb-${key}"><b>${wLabel(key)} · ${esc(o.name.replace(" (optional)", ""))}</b><small>${esc(sub)}</small></button><span class="go">›</span></div>`;
   });
@@ -1885,7 +1895,8 @@ function todayView() {
     const kgLabel = x => e.bw ? (x > 0 ? "+" + fmt(x) + " kg" : x < 0 ? "−" + fmt(-x) + " kg" : "BW") : x ? fmt(x) + " kg" : "";
     const kgWord = x => e.bw && x < 0 ? fmt(-x) + " kg help" : fmt(x) + " kg";
     const cols = `grid-template-columns:repeat(${Math.max(sets.length, 1)},minmax(0,1fr))`;
-    const lastRow = sg.last ? `<div class="lastlbl"><span>Last time</span>${sg.last.feel ? `<span class="fbadge ${sg.last.feel}" aria-label="Felt ${sg.last.feel}">${FEEL_ICON[sg.last.feel](12)}</span>` : ""}${sg.up && !l ? `<span class="up">↑ ${e.bw && sg.kg <= 0 ? fmt(e.inc) + " kg less help today" : "+" + fmt(Math.round((sg.kg - sg.last.kg) * 100) / 100) + " kg today"}</span>` : ""}${sg.down && !l ? `<span class="up down">↓ ${e.bw && sg.kg < 0 ? fmt(e.inc) + " kg more help today" : "−" + fmt(e.inc) + " kg today"}</span>` : ""}</div>
+    if (e.stretch && !wo.exercises[i - 1]?.stretch) h += `<div class="sshead">Stretching</div>`;   // Christian 2026-12-08: after the workout
+    const lastRow = sg.last && !e.stretch ? `<div class="lastlbl"><span>Last time</span>${sg.last.feel ? `<span class="fbadge ${sg.last.feel}" aria-label="Felt ${sg.last.feel}">${FEEL_ICON[sg.last.feel](12)}</span>` : ""}${sg.up && !l ? `<span class="up">↑ ${e.bw && sg.kg <= 0 ? fmt(e.inc) + " kg less help today" : "+" + fmt(Math.round((sg.kg - sg.last.kg) * 100) / 100) + " kg today"}</span>` : ""}${sg.down && !l ? `<span class="up down">↓ ${e.bw && sg.kg < 0 ? fmt(e.inc) + " kg more help today" : "−" + fmt(e.inc) + " kg today"}</span>` : ""}</div>
         <div class="lastrow num ${sets.length > 3 ? "tight" : ""}" style="${cols}">${sg.last.sets.map(x => `<span>${x.reps}${unit ? " " + unit : ""}${x.kg && !e.bw ? " × " + fmt(x.kg) + " kg" : e.bw && x.kg ? " × " + kgLabel(x.kg) : ""}</span>`).join("")}</div>` : "";
     const finding = isFinding(e, w, id), lastDone = sets.map(x => x.done).lastIndexOf(true);
     const feel = finding ? (lastDone >= 0 ? l?.setFeel?.[e.id]?.[lastDone] || null : null) : l?.feel?.[e.id] || null;
@@ -1904,15 +1915,15 @@ function todayView() {
         ${feelIn(e.name) ? `<div class="feelit">Feel it in: <b>${feelIn(e.name)}</b></div>` : ""}
         ${e.note ? `<div class="cue">${esc(e.note)}</div>` : ""}
 </div>
-        <div class="target num">${e.sets} × ${e.reps}${unit ? " " + unit : ""}</div></div>
+        <div class="target num">${e.stretch ? `${e.reps} s${e.perSide ? "<small> per side</small>" : ""}` : `${e.sets} × ${e.reps}${unit ? " " + unit : ""}`}</div></div>
       ${easyChoice(e, sets)}
       <div class="exbody"><div class="setcol">${lastRow}
         <div class="sets" style="${cols}">${sets.map((x, j) => `<div class="setbox ${x.done ? "done" : ""}${S.cd && S.cd.ex === e.id && S.cd.i === j ? " cd" : ""}">
           <button class="arr up" data-act="reps" data-ex="${e.id}" data-i="${j}" data-d="1" aria-label="Set ${j + 1}: more">${ARROW_UP}</button>
           <button class="setmain" data-act="tick" data-ex="${e.id}" data-i="${j}" id="set-${e.id}-${j}" aria-pressed="${x.done}" aria-label="Set ${j + 1}, ${x.reps}${unit ? " " + unit : " reps"}"><span class="rp num"><b>${x.reps}</b>${x.reps < (x.target ?? e.reps) ? `<span class="of">/${x.target ?? e.reps}</span>` : unit ? `<span class="of"> ${unit}</span>` : ""}</span><small class="num">${kgLabel(x.kg) || "&nbsp;"}</small></button>
           <button class="arr dn" data-act="reps" data-ex="${e.id}" data-i="${j}" data-d="-1" aria-label="Set ${j + 1}: fewer">${ARROW_DN}</button></div>`).join("")}</div></div>
-        <div class="feel"><button class="fbtn light ${feel === "light" ? "on" : ""}" data-act="feel" data-ex="${e.id}" data-f="light" aria-pressed="${feel === "light"}" aria-label="Felt light" title="Felt light">${FEEL_ICON.light(22)}</button>
-          <button class="fbtn heavy ${feel === "heavy" ? "on" : ""}" data-act="feel" data-ex="${e.id}" data-f="heavy" aria-pressed="${feel === "heavy"}" aria-label="Felt heavy" title="Felt heavy">${FEEL_ICON.heavy(22)}</button></div></div>
+        ${e.stretch ? "" : `<div class="feel"><button class="fbtn light ${feel === "light" ? "on" : ""}" data-act="feel" data-ex="${e.id}" data-f="light" aria-pressed="${feel === "light"}" aria-label="Felt light" title="Felt light">${FEEL_ICON.light(22)}</button>
+          <button class="fbtn heavy ${feel === "heavy" ? "on" : ""}" data-act="feel" data-ex="${e.id}" data-f="heavy" aria-pressed="${feel === "heavy"}" aria-label="Felt heavy" title="Felt heavy">${FEEL_ICON.heavy(22)}</button></div>`}</div>
       ${e.inc ? `<div class="kgrow"><span>${e.bw ? (kgNow < 0 ? "Machine help" : "Added") : "Weight"}${barKg(e.name) && !e.bw ? `<button type="button" class="infob" data-act="barinfo" aria-label="About the weight">i</button>` : ""}</span>
         <button class="step" data-act="kg" data-ex="${e.id}" data-d="-1" data-min="${e.bw ? -80 : 0}" aria-label="${e.bw ? "Less weight (more machine help)" : "Less weight"}">−</button>
         <span class="kg num">${e.bw && kgNow < 0 ? fmt(-kgNow) + " kg" : kgLabel(kgNow) || "0 kg"}</span>
@@ -2003,7 +2014,7 @@ function saveProfile(p) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify
 function defaultAnswers() {
   const reg = (navigator.language || "").split("-")[1] || "";
   return { units: ["US", "LR", "MM"].includes(reg.toUpperCase()) ? "imperial" : "metric", weight: "", height: "", ft: "", inch: "", sex: null, year: "",
-    meas: {}, goal: null, shape: null, level: null, days: null, time: null, where: null, easy: [], kit: [], machine: null, dbMax: 10, anchor: null, focus: [] };
+    meas: {}, goal: null, shape: null, level: null, days: null, time: null, where: null, easy: [], kit: [], machine: null, dbMax: 10, anchor: null, focus: [], stretch: null };
 }
 const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? null : n; };
 // stored in metric; imperial only for display/entry
@@ -2114,6 +2125,7 @@ function obView() {
       ${one("days", "Workouts per week", "plus an extra session", [2, 3, 4])}
       ${a.goal === "Balance" && (obAge(a) || 0) >= 65 && a.days === 2 ? `<div class="obfit" role="note"><p>For balance, 3 days a week is recommended at 65+ – frequent practice gives the best protection against falls.</p><button type="button" class="btn small" data-act="obone" data-k="days" data-v="3">Switch to 3 days</button></div>` : ""}
       ${one("time", "Time per workout", "", ["30 min", "45 min", "60 min"])}
+      <div class="obrow col"><span class="oblbl">Stretching${a.goal === "Balance" ? "" : ` <span class="muted">· recommended</span>`}</span><div class="obchips">${chipB(a.stretch === "Yes", "obstretch", "Yes", "Add stretching after each workout (+10 min)")}</div></div>
       ${one("where", "Where you train", "home: tick your equipment next", ["Gym", "Home"])}
       ${a.goal === "Cardio" ? one("machine", "Preferred cardio machine", "the rower, air bike, ski machine and running open up in later phases", ["Bike", "Cross-trainer", "Incline treadmill walk", "Stair climber", "Air bike", "Ski machine", "Rower", "Running"]) : ""}
       <div class="obrow col"><span class="oblbl">Go easy on <span class="muted">· pick any</span></span><div class="obchips">${["Knees", "Back", "Shoulders", "Wrists"].map(v => chipB(a.easy.includes(v), "obeasy", v, v)).join("")}${chipB(a.easy.length === 0, "obeasy", "", "Nothing")}</div></div>
@@ -2141,7 +2153,7 @@ function obView() {
       ${nav()}`;
   } else if (step === "plan") {
     const d = directionOf(a), names = WEEK_NAMES[a.goal][a.days], fl = a.focus.map(f => MUSCLES.find(m => m[0] === f)[1]);
-    const chips = [a.goal, a.shape, a.days + " workouts a week", a.time, a.where, a.level + " experience"].concat(a.easy.map(e => "Easy on " + e.toLowerCase())).concat(fl.map(f => "Focus: " + f));
+    const chips = [a.goal, a.shape, a.days + " workouts a week", a.time + (a.stretch === "Yes" ? " + 10 min stretching" : ""), a.where, a.level + " experience"].concat(a.easy.map(e => "Easy on " + e.toLowerCase())).concat(fl.map(f => "Focus: " + f));
     h += `<header class="top"><div><div class="eyebrow">Plan ready</div><h1>Your 12-week plan</h1></div></header>
       <div class="obchips static">${chips.map(c => `<span class="pill">${esc(c)}</span>`).join("")}</div>
       ${d ? `<div class="card obdir"><div class="eyebrow">Your direction</div><h2>${esc(d)}</h2><p>${esc(DIRECTIONS[d])}</p></div>` : ""}
@@ -2223,6 +2235,7 @@ function obClick(a, b) {
     case "obeasy": { const v = b.dataset.v; A.easy = !v ? [] : A.easy.includes(v) ? A.easy.filter(x => x !== v) : A.easy.concat(v); break; }
     case "obkit": { const v = b.dataset.v; A.kit = A.kit.includes(v) ? A.kit.filter(x => x !== v) : A.kit.concat(v); if (!needsAnchor(A)) A.anchor = null; break; }
     case "obnokit": A.kit = []; A.anchor = null; break;
+    case "obstretch": A.stretch = A.stretch === "Yes" ? null : "Yes"; break;
     case "obanchor": A.anchor = b.dataset.v === "yes"; break;
     case "obdb": A.dbMax = Math.max(1, Math.min(60, A.dbMax + parseFloat(b.dataset.d))); break;
     case "obfocus": { const v = b.dataset.v; A.focus = A.focus.includes(v) ? A.focus.filter(x => x !== v) : A.focus.length < focusMax(A) ? A.focus.concat(v) : A.focus; break; }
@@ -3125,6 +3138,48 @@ function platesOnly(P) {
 }
 generatePlan = function (a) { return platesOnly(finalizePlan(_genBeforeFinal(a), a)); };
 
+// ===== Stretching after the workout (Christian 2026-12-08): a setup choice per programme, always on top of the chosen time, no skip.
+// ~6 stretches for the muscles the workout trained, 30 s (per side where it applies); not in the extra session.
+const STRETCH = {   // name: [per side, floor, kneeling]
+  "Chest stretch": [true], "Doorway chest opener": [false], "Lat stretch": [false], "Cross-body shoulder stretch": [true],
+  "Overhead triceps stretch": [true], "Wall biceps stretch": [true], "Child's pose": [false, true, true], "Knees-to-chest": [false, true],
+  "Standing quad stretch": [true], "Half-kneeling hip-flexor stretch": [true, true, true], "Standing hip-flexor stretch": [true],
+  "Hamstring stretch": [true], "Figure-4 glute stretch": [true], "Side lunge stretch": [true], "Calf stretch": [true]
+};
+const STRETCH_FOR = { chest: ["Chest stretch"], shoulders: ["Doorway chest opener"], rear: ["Cross-body shoulder stretch"], back: ["Lat stretch"],
+  biceps: ["Wall biceps stretch"], triceps: ["Overhead triceps stretch"], thighs: ["Standing quad stretch"], ham: ["Hamstring stretch"],
+  glutes: ["Figure-4 glute stretch"], calves: ["Calf stretch"], core: ["Knees-to-chest"],
+  cardio: ["Standing quad stretch", "Hamstring stretch", "Calf stretch", "Figure-4 glute stretch"] };
+const STRETCH_FAMILY = n => /chest stretch|chest opener/i.test(n) ? "chest" : /^Lat stretch|Child's pose/.test(n) ? "back" : /hip-flexor/.test(n) ? "hipflexor" : n;
+const STRETCH_FILL = ["Hamstring stretch", "Calf stretch", "Figure-4 glute stretch", "Chest stretch", "Lat stretch", "Child's pose", "Side lunge stretch"];
+function stretchesFor(w, a) {
+  const old = (obAge(a) || 30) >= 65, knees = (a.easy || []).includes("Knees"), score = {};
+  for (const x of w.exercises) {
+    const m = /^Warm-up/.test(x.name) ? null : x.unit === "min" || /^Cool-down$|^Finisher/.test(x.name) ? (x.optional ? null : "cardio") : EX[x.name]?.m;
+    if (m && STRETCH_FOR[m]) score[m] = (score[m] || 0) + (m === "cardio" ? 4 : x.sets || 1);
+  }
+  const have = new Set(w.exercises.map(x => x.name)), out = [];
+  const fix = n => (knees || old) && n === "Half-kneeling hip-flexor stretch" ? "Standing hip-flexor stretch" : (knees || old) && n === "Child's pose" ? "Lat stretch" : n;
+  const add = (n, max = 6) => { n = fix(n); if (out.length < max && !have.has(n) && !(old && STRETCH[n][1]) && !out.some(o => STRETCH_FAMILY(o) === STRETCH_FAMILY(n))) out.push(n); };
+  const ranked = Object.keys(score).sort((p, q) => score[q] - score[p]);
+  for (const m of ranked) STRETCH_FOR[m].forEach(n => add(n, 5));
+  add("Half-kneeling hip-flexor stretch");                      // every session: most of us sit a lot
+  STRETCH_FILL.forEach(n => add(n));
+  return out.sort((p, q) => (STRETCH[p][1] ? 1 : 0) - (STRETCH[q][1] ? 1 : 0));   // standing first, floor last
+}
+function addStretches(P, a) {
+  if (a.stretch !== "Yes") return P;
+  P.stretch = true;
+  P.phases.forEach((ph, pi) => Object.entries(ph.workouts).forEach(([key, w]) => {
+    if (key === "c") return;
+    for (const n of stretchesFor(w, a)) w.exercises.push({ name: n, lib: n, sets: 1, reps: 30, kg: 0, rest: 0, inc: 0, unit: "sec", stretch: true, perSide: STRETCH[n][0],
+      id: `s${pi + 1}${key}-${n.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 28)}` });
+  }));
+  return P;
+}
+const _genBeforeStretch = generatePlan;
+generatePlan = function (a) { return addStretches(_genBeforeStretch(a), a); };
+
 // generator>>
 // <<wrapup
 // ===== 12-week wrap-up + "Start new programme" (Christian 2026-11-03 design, 2026-11-13 decisions)
@@ -3838,7 +3893,7 @@ const CD_KIND = { ready: ["Get ready", "#5b6672"], switch: ["Switch sides", "#5b
 const CD_HINT = { easy: "Full sentences", steady: "Short sentences", hard: "Only a few words" };
 function cdSegments(e, set) {
   if (e.unit === "sec") {
-    const T = set.reps, sides = /per side|per leg|seconds per side/i.test(e.note || "") || /side plank|Copenhagen|Suitcase hold|Single-leg|split-stance|Ankle rocks|stretch|90\/90|Calf-raise hold – one/i.test(e.name);
+    const T = set.reps, sides = e.perSide != null ? e.perSide : /per side|per leg|seconds per side/i.test(e.note || "") || /side plank|Copenhagen|Suitcase hold|Single-leg|split-stance|Ankle rocks|stretch|90\/90|Calf-raise hold – one/i.test(e.name);
     return [{ k: "ready", s: 5 }, ...(sides ? [{ k: "work", s: T, l: "Left side" }, { k: "switch", s: 5 }, { k: "work", s: T, l: "Right side" }] : [{ k: "work", s: T }])];
   }
   return cardioSegments(e.note || "", set.reps * 60, e.name);
@@ -4507,7 +4562,7 @@ function journeyBadges(cmin) {
 function badgeList() {
   const tw = totalWeeks(), full = w => REQ.every(k => isDone(w, k));
   let streak = 0, best = 0; for (let w = 1; w <= tw; w++) { if (full(w)) { streak++; best = Math.max(best, streak); } else streak = 0; }
-  const phasesDone = S.program.phases.map(ph => ph.weeks.every(full));
+  const phasesDone = S.program.phases.map(ph => ph.weeks.every(full));   // every workout actually done (Christian 2026-12-03)
   const workouts = Object.values(S.logs).filter(l => l.finished).length;
   const kg = Object.values(S.logs).reduce((t, l) => t + stats(l).vol, 0);
   const sx = sessionsByExercise(); let pbs = 0, pbList = [];
@@ -4533,7 +4588,7 @@ function badgeList() {
   let balBlocks = 0, holdSec = 0;
   for (const [id, l] of Object.entries(S.logs)) { const wo = workout(+id.slice(1, 3), id.split("-")[1]); if (!wo) continue;
     if (wo.exercises.some(e => /^Balance block/.test(e.note || "") && (l.sets?.[e.id] || []).some(x => x.done))) balBlocks++;
-    for (const e of wo.exercises) if (e.unit === "sec" && !/stretch|rocks|rotation|switch/i.test(e.name)) for (const x of l.sets?.[e.id] || []) if (x.done) holdSec += x.reps || 0; }
+    for (const e of wo.exercises) if (e.unit === "sec" && !e.stretch && !/stretch|rocks|rotation|switch/i.test(e.name)) for (const x of l.sets?.[e.id] || []) if (x.done) holdSec += x.reps || 0; }
   here.balBlocks = balBlocks; here.holdSec = holdSec;
   balBlocks += past.balBlocks || 0; holdSec += past.holdSec || 0;
   const bodyDates = Object.keys(S.body || {}).sort(); let checks = 0, lastCheck = null;
