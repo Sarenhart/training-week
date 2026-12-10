@@ -40,13 +40,13 @@ function crossBody(u) {
 
 // overhead triceps stretch: right elbow up beside the head, hand down the back; left hand eases the elbow back
 function tricepsStretch(u) {
-  const J = {}, k = sk(u);
+  const J = {}, k = sk(u), k1 = sm(clamp01(k / 0.5)), k2 = sm(clamp01((k - 0.4) / 0.6));
   trunk(J, [0, 86, 0], [0, 1, 0]);
   stand(J);
-  const up = V.norm(V.lerp(V.norm([0.1, -1, 0.1]), V.norm([-0.08, 1, 0.02]), k));
+  const th = rad(lerpN(-90, 100, k1)), up = V.norm([Math.cos(th), Math.sin(th), -0.12 * k1]);   // the arm rises forward and up
   J.elbR = V.add(J.shoR, V.mul(up, 32));
-  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(V.norm([0.3, -1, 0]), V.norm([-0.55, -0.8, -0.25]), k)), 30));
-  arm(J, "L", V.lerp([4, 80, -22], V.add(J.elbR, [5, -3, -3]), k), [1, -0.6, -0.4]);
+  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(up, V.norm([-0.5, -0.85, -0.15]), k2)), 30));   // then the hand drops down the back
+  arm(J, "L", V.lerp(V.add(J.hipL, [4, -6, -8]), V.add(J.elbR, [5, -3, -3]), k2), [1, -0.6, -0.4]);
   return { items: [...floor3(-50, 50, 50), ...body3(J, "all")], J };
 }
 
@@ -63,8 +63,8 @@ function bicepsStretch(u) {
 // child's pose: from hands and knees, sit back toward the heels, arms long on the floor, forehead down
 function childsPose(u) {
   const J = {}, k = sk(u);
-  const pelvis = V.lerp([0, 48, 0], [-32, 24, 0], k), dir = V.lerp([1, 0.02, 0], V.norm([1, -0.35, 0]), k);
-  trunk(J, pelvis, dir, [0, 0, 1], V.lerp([1, -0.15, 0], [0.6, -0.8, 0], k));
+  const pelvis = V.lerp([0, 48, 0], [-30, 30, 0], k), dir = V.norm(V.lerp([1, 0.02, 0], V.norm([1, -0.16, 0]), k));
+  trunk(J, pelvis, dir, [0, 0, 1], V.norm(V.lerp([1, -0.15, 0], [0.8, -0.6, 0], k)));
   for (const [sd, zz] of SIDES) {
     setLeg(J, sd, [2, 3, 10 * zz], [-40, 3, 8 * zz], [-8, -2, 0]);
     arm(J, sd, V.lerp([50, 2, 17 * zz], [74, 2, 16 * zz], k), [-1, 0.6, 0.4 * zz]);
@@ -77,7 +77,8 @@ function quadStretch(u) {
   const J = {}, k = sk(u);
   trunk(J, [0, 86, 0], sag(3 * k));
   leg(J, "L", [0, 1, -9], [1, 0, 0]);
-  setLeg(J, "R", V.lerp([2, 45, 9], [-1, 44, 6], k), V.lerp([0, 2, 11], [-30, 74, 6], k), V.lerp([12, 0, 0], [-4, 10, 0], k));
+  const kn = V.lerp([2, 45, 9], [-1, 44, 6], k), an = V.lerp([0, 2, 11], [-30, 74, 6], k);
+  setLeg(J, "R", kn, an, V.lerp([12, 0, 0], V.mul(V.norm(V.sub(an, kn)), 10), sm(k)));   // the foot points on along the shin (toes back), never toward the glute
   arm(J, "L", [24, 118, -40], [0, -1, -1]);
   arm(J, "R", V.lerp(V.add(J.hipR, [4, -6, 8]), V.add(J.ankR, [0, 2, 4]), k), [-1, 0, 1]);
   return { items: [...floor3(-60, 60, 50), post(28, -46, 0, 190), ...body(J)], J };
@@ -123,7 +124,8 @@ function sideLunge(u) {
   trunk(J, [-4 * k, 80 - 22 * k, -26 * k], sag(4 + 18 * k), V.norm([0, 0.15 * k, 1]));
   leg(J, "L", [0, 1, -44], [1, 0.1, -0.5]);
   leg(J, "R", [0, 1, 44], [1, 0, 0.2], [10, 0, 2]);
-  for (const [sd, zz] of SIDES) arm(J, sd, V.add(V.lerp(J.hipL, J.kneL, .7), [12, 6, 4 * zz]), [-0.3, -0.3, zz]);
+  arm(J, "L", V.add(V.lerp(J.hipL, J.kneL, .75), [10, 6, 0]), [-0.3, 0, -1]);
+  arm(J, "R", V.add(V.lerp(J.hipR, J.kneR, .45), [10, 4, 0]), [-0.3, 0, 1]);
   return { items: [...floor3(-50, 50, 70), ...body3(J, "all")], J };
 }
 
@@ -135,7 +137,7 @@ function kneesToChest(u) {
   for (const [sd, zz] of SIDES) {
     const kn = V.lerp([30, 36, 11 * zz], [-16, 38, 11 * zz], k), an = V.lerp([40, 1, 11 * zz], [14, 16, 11 * zz], k);
     setLeg(J, sd, kn, an, V.lerp([10, 0, 0], [10, 4, 0], k));
-    arm(J, sd, V.lerp([-14, 2, 26 * zz], V.add(V.lerp(kn, an, .3), [0, 4, 3 * zz]), k), [0, -1, 0.4 * zz]);
+    arm(J, sd, V.lerp([-14, 3, 26 * zz], V.add(V.lerp(kn, an, .3), [0, 4, 3 * zz]), k), [0.2, 0.6, zz]);
   }
   return { items: [...floor3(-90, 70, 40), mat(-80, 60, -24, 24), ...body(J)], J };
 }
@@ -182,13 +184,13 @@ const SAMPLES = {
     frame: latStretch, cues: [{ when: "all", pt: J => J.pelvis, text: "Hips back" }] },
   "st-cross": { cap: ["Arm straight across the chest", "Pull it in above the elbow, hold"], cam: camera(-58, 10, 118, 206, 0.9), dur: 8000, loop: true,
     frame: crossBody, cues: [{ when: "all", pt: J => J.shoR, text: "Shoulder down" }] },
-  "st-tri": { cap: ["Elbow up, hand down the back", "Other hand eases the elbow back, hold"], cam: camera(-62, 8, 112, 300, 1.45), dur: 8000, loop: true,
+  "st-tri": { cap: ["Elbow up, hand down the back", "Other hand eases the elbow back, hold"], cam: camera(74, 8, 118, 300, 1.45), dur: 8000, loop: true,
     frame: tricepsStretch, cues: [{ when: "all", pt: J => J.head, text: "Head stays up" }] },
   "st-bi": { cap: ["Palm flat on the wall, arm straight", "Turn the body away, hold"], cam: camera(-40, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: bicepsStretch, cues: [{ when: "all", pt: J => J.wriL, text: "Arm straight" }] },
   "st-child": { cap: ["Hands and knees on a mat", "Sit back toward the heels, arms long, breathe"], cam: camera(-28, 18, 112, 190, 0.95), dur: 8000, loop: true,
     frame: childsPose, cues: [{ when: "all", pt: J => J.wriR, text: "Reach long" }] },
-  "st-quad": { cap: ["Hold on for balance", "Heel to the glute, knees together, hold"], cam: camera(-14, 10, 118, 206, 0.86), dur: 8000, loop: true,
+  "st-quad": { cap: ["Hold on for balance", "Heel to the glute, knees together, hold"], cam: camera(8, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: quadStretch, cues: [{ when: "all", pt: J => J.kneR, text: "Knees together" }] },
   "st-hfs": { cap: ["Split stance, back heel up", "Tuck the pelvis, shift forward, reach up"], cam: camera(-36, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: standingHipFlexor, cues: [{ when: "all", pt: J => J.pelvis, text: "Tuck the tailbone" }] },
