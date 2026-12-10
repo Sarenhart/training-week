@@ -47,9 +47,9 @@ function tricepsStretch(u) {   // matched to Christian's photos (2026-12-10)
   const front = (zz, a) => V.norm([Math.cos(rad(a)), Math.sin(rad(a)), 0.3 * zz]);
   const upR = V.norm(V.lerp(front(1, lerpN(-90, 55, k1)), V.norm([0.08, 1, 0.12]), k2));
   const upL = V.norm(V.lerp(front(-1, lerpN(-90, 40, k1)), V.norm([0.12, 0.8, -0.55]), k2));
-  J.elbR = V.add(J.shoR, V.mul(upR, 32));
-  const fR = V.norm(V.lerp(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.1, -1], k1)), V.norm([-0.35, -0.9, -0.25]), k3));
-  J.wriR = V.add(J.elbR, V.mul(fR, 30));
+  const elbR2 = V.add(J.shoR, V.mul(upR, 32)), wriR2 = V.add(elbR2, V.mul(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.1, -1], k1)), 30));
+  const elbR3 = V.add(J.shoR, V.mul(V.norm([0.05, 0.9, -0.35]), 32)), wriR3 = V.add(elbR3, V.mul(V.norm([-0.36, -0.93, -0.06]), 36));   // elbow up, hand down between the shoulder blades
+  J.elbR = V.lerp(elbR2, elbR3, k3); J.wriR = V.lerp(wriR2, wriR3, k3);
   const elbL1 = V.add(J.shoL, V.mul(upL, 32)), wriL1 = V.add(elbL1, V.mul(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.02, 1], k1)), 30));
   const J2 = { shoL: J.shoL }; arm(J2, "L", V.add(J.elbR, [0, 3, -2]), [0.1, 0.6, -1]);   // the other hand rests on the elbow
   J.elbL = V.lerp(elbL1, J2.elbL, k3); J.wriL = V.lerp(wriL1, J2.wriL, k3);
