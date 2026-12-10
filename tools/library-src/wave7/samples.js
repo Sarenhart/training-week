@@ -40,18 +40,19 @@ function crossBody(u) {
 
 // overhead triceps stretch: right elbow up beside the head, hand down the back; left hand eases the elbow back
 function tricepsStretch(u) {   // matched to Christian's photos (2026-12-10)
-  const J = {}, k = sk(u), k1 = sm(clamp01(k / 0.5)), k2 = sm(clamp01((k - 0.45) / 0.55));
-  trunk(J, [0, 86, 0], [0, 1, 0], [0, 0, 1], V.norm([0.12 + 0.2 * k2, 1, 0]));   // chin drops a little in the hold
+  const J = {}, k = sk(u), k1 = sm(clamp01(k / 0.35)), k2 = sm(clamp01((k - 0.3) / 0.35)), k3 = sm(clamp01((k - 0.6) / 0.4));
+  trunk(J, [0, 86, 0], [0, 1, 0], [0, 0, 1], V.norm([0.12 + 0.2 * k3, 1, 0]));   // chin drops a little in the hold
   stand(J);
-  const upper = (zz, top) => { const th = rad(lerpN(-90, top, k1)), o = V.norm([0.35, 0, zz]); return V.norm(V.add(V.mul(o, Math.cos(th)), [0, Math.sin(th), 0])); };
-  // phase 1: both arms rise, elbows up, forearms folded over the head
-  J.elbR = V.add(J.shoR, V.mul(upper(1, 84), 32));
-  const fR1 = V.norm(V.lerp([0.1, -1, 0], [0.1, 0.12, -1], k1));
-  // phase 2: the stretching hand drops down behind the head, the elbow points up
-  J.wriR = V.add(J.elbR, V.mul(V.norm(V.lerp(fR1, V.norm([-0.35, -0.9, -0.25]), k2)), 30));
-  const elbL1 = V.add(J.shoL, V.mul(upper(-1, 62), 32)), wriL1 = V.add(elbL1, V.mul(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.05, 1], k1)), 30));
+  // 1: the arms rise in front of the body, forearms across in front of the face; 2: up over the head; 3: one hand down the back, the other on the elbow
+  const front = (zz, a) => V.norm([Math.cos(rad(a)), Math.sin(rad(a)), 0.3 * zz]);
+  const upR = V.norm(V.lerp(front(1, lerpN(-90, 55, k1)), V.norm([0.08, 1, 0.12]), k2));
+  const upL = V.norm(V.lerp(front(-1, lerpN(-90, 40, k1)), V.norm([0.12, 0.8, -0.55]), k2));
+  J.elbR = V.add(J.shoR, V.mul(upR, 32));
+  const fR = V.norm(V.lerp(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.1, -1], k1)), V.norm([-0.35, -0.9, -0.25]), k3));
+  J.wriR = V.add(J.elbR, V.mul(fR, 30));
+  const elbL1 = V.add(J.shoL, V.mul(upL, 32)), wriL1 = V.add(elbL1, V.mul(V.norm(V.lerp([0.1, -1, 0], [0.15, 0.02, 1], k1)), 30));
   const J2 = { shoL: J.shoL }; arm(J2, "L", V.add(J.elbR, [0, 3, -2]), [0.1, 0.6, -1]);   // the other hand rests on the elbow
-  J.elbL = V.lerp(elbL1, J2.elbL, k2); J.wriL = V.lerp(wriL1, J2.wriL, k2);
+  J.elbL = V.lerp(elbL1, J2.elbL, k3); J.wriL = V.lerp(wriL1, J2.wriL, k3);
   return { items: [...floor3(-50, 50, 50), ...body3(J, "all")], J };
 }
 
@@ -189,7 +190,7 @@ const SAMPLES = {
     frame: latStretch, cues: [{ when: "all", pt: J => J.pelvis, text: "Hips back" }] },
   "st-cross": { cap: ["Arm straight across the chest", "Pull it in above the elbow, hold"], cam: camera(-58, 10, 118, 206, 0.9), dur: 8000, loop: true,
     frame: crossBody, cues: [{ when: "all", pt: J => J.shoR, text: "Shoulder down" }] },
-  "st-tri": { cap: ["Both arms up, elbows bent", "One hand down the back, other on the elbow, hold"], cam: camera(80, 8, 118, 300, 1.45), dur: 8000, loop: true,
+  "st-tri": { cap: ["Both arms up, elbows bent", "One hand down the back, other on the elbow, hold"], cam: camera(66, 8, 118, 300, 1.45), dur: 8000, loop: true,
     frame: tricepsStretch, cues: [{ when: "all", pt: J => J.head, text: "Head stays up" }] },
   "st-bi": { cap: ["Palm flat on the wall, arm straight", "Turn the body away, hold"], cam: camera(-40, 10, 118, 206, 0.86), dur: 8000, loop: true,
     frame: bicepsStretch, cues: [{ when: "all", pt: J => J.wriL, text: "Arm straight" }] },
