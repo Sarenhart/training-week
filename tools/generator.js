@@ -917,5 +917,13 @@ function addStretches(P, a) {
   }));
   return P;
 }
+// every exercise in a superset gets the same number of sets – the most any of them has (Christian 2026-12-14)
+function evenSupersets(P) {
+  P.phases.forEach(ph => Object.values(ph.workouts).forEach(w => {
+    const g = {}; w.exercises.forEach(x => { if (x.ss) (g[x.ss[0]] = g[x.ss[0]] || []).push(x); });
+    Object.values(g).forEach(xs => { const n = Math.max(...xs.map(x => x.sets || 1)); xs.forEach(x => { x.sets = n; }); });
+  }));
+  return P;
+}
 const _genBeforeStretch = generatePlan;
-generatePlan = function (a) { return addStretches(_genBeforeStretch(a), a); };
+generatePlan = function (a) { return addStretches(evenSupersets(_genBeforeStretch(a)), a); };
