@@ -1616,6 +1616,13 @@ function migrate() {
     p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (e.note) e.note = e.note.replace(/ ?Go straight to [A-Z]\d\.?/g, "").trim() || undefined; })));
     p.mig = 10; saveProgram();
   }
+  if (p.mig < 11) {             // 2026-12-14 (Christian): every exercise in a superset has the same number of sets – the most any of them has
+    p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => {
+      const g = {}; (w.exercises || []).forEach(e => { if (e.ss) (g[e.ss[0]] = g[e.ss[0]] || []).push(e); });
+      Object.values(g).forEach(xs => { const n = Math.max(...xs.map(e => e.sets || 1)); xs.forEach(e => { e.sets = n; }); });
+    }));
+    p.mig = 11; saveProgram();
+  }
 }
 function mergeColl(snap, prefix, current) {
   const next = {};
@@ -3177,8 +3184,16 @@ function addStretches(P, a) {
   }));
   return P;
 }
+// every exercise in a superset gets the same number of sets – the most any of them has (Christian 2026-12-14)
+function evenSupersets(P) {
+  P.phases.forEach(ph => Object.values(ph.workouts).forEach(w => {
+    const g = {}; w.exercises.forEach(x => { if (x.ss) (g[x.ss[0]] = g[x.ss[0]] || []).push(x); });
+    Object.values(g).forEach(xs => { const n = Math.max(...xs.map(x => x.sets || 1)); xs.forEach(x => { x.sets = n; }); });
+  }));
+  return P;
+}
 const _genBeforeStretch = generatePlan;
-generatePlan = function (a) { return addStretches(_genBeforeStretch(a), a); };
+generatePlan = function (a) { return addStretches(evenSupersets(_genBeforeStretch(a)), a); };
 
 // generator>>
 // <<wrapup
