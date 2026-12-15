@@ -771,7 +771,7 @@ function finalizePlan(P, a) {
         const i = w.exercises.findIndex(x => !isCardioBlock(x) && !isBalanceItem(x) && EX[x.name] && !/hold$|Ankle rocks|stretch|90\/90|rotation/.test(x.name) && w.exercises.indexOf(x) > 0);
         const x = w.exercises[i];
         if (x && !w.exercises.some(y => /^Warm-up sets/.test(y.name))) {
-          const e = EX[x.name] || {}, step = e.eq === "db" ? 2 : 2.5, half = Math.max(e.eq === "db" ? 2 : 5, Math.floor((x.kg || 0) / 2 / step) * step);
+          const e = EX[x.name] || {}, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5, half = Math.max(e.eq === "db" ? 2 : 5, Math.floor((x.kg || 0) / 2 / step) * step);
           const bw = e.bw || e.nokg || x.bw || !x.kg, light = bw || half >= x.kg;              // already at the lightest weight → one easy set
           w.exercises.splice(i, 0, { name: "Warm-up sets: " + x.name, sets: light ? 1 : 2, reps: light ? 6 : 8, kg: bw ? 0 : light ? x.kg : half, rest: 30, inc: x.inc || 0, unit: "reps",
             lib: x.lib || e.lib || x.name, ...(x.bw ? { bw: true } : {}), warmup: true,
