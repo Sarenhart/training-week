@@ -1623,6 +1623,10 @@ function migrate() {
     }));
     p.mig = 11; saveProgram();
   }
+  if (p.mig < 12) {             // 2026-12-15 (Christian): machine weights on the step's grid (lat pulldown 32.5 with 1 kg steps → 33)
+    p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (onGrid(e) && e.kg != null) e.kg = snapKg(e, e.kg); })));
+    p.mig = 12; saveProgram();
+  }
 }
 function mergeColl(snap, prefix, current) {
   const next = {};
@@ -1701,7 +1705,10 @@ function stepOf(e, kg, dir) { if (!e.inc) return 0; if (isDb(e)) return dir > 0 
 // go by about 5 % of the weight, rounded to the step – a single 0.25 step would hardly move it. + / − still move one step. (Christian 2026-11-12)
 function progStep(e, kg, dir) { if (!e.bw && e.inc && e.inc < 1) return Math.max(e.inc, Math.round(Math.abs(kg) * 0.05 / e.inc) * e.inc); return stepOf(e, kg, dir); }
 function snapKg(e, v) { if (isDb(e)) return v < 10 ? Math.round(v) : 2 * Math.round(v / 2); return Math.round(Math.round(v / e.inc) * e.inc * 100) / 100; }
-function suggest(e, id) {
+// weights on a machine/cable/barbell sit on the step's grid (Christian 2026-12-15: lat pulldown stuck on ,5 with 1 kg steps)
+const onGrid = e => e.inc >= 1 && !e.bw && !isDb(e) && !/^Warm-up sets/.test(e.name || "");
+function suggest(e, id) { const r = suggest0(e, id); if (r && r.kg != null && onGrid(e)) r.kg = snapKg(e, r.kg); return r; }
+function suggest0(e, id) {
   const wm = e.name.match(/^Warm-up sets: (.+)$/);            // warm-up sets follow the lift they warm up: about half its weight
   if (wm && e.inc) { const main = suggest({ ...e, name: wm[1] }, id), st = e.inc >= 2.5 ? 2.5 : 2; const bar = barKg(wm[1]); return { kg: main.last ? (bar ? Math.max(0, Math.floor(((main.kg + bar) / 2 - bar) / st) * st) : Math.max(st === 2 ? 2 : 5, Math.floor(main.kg / 2 / st) * st)) : e.kg, last: null, up: false }; }   // barbell: about half the total, the bar included
   const last = prevBest(e.name, id);
@@ -1894,7 +1901,8 @@ function todayView() {
         <div class="meter"><span style="width:${pct}%"></span></div>`;
   wo.exercises.forEach((e, i) => {
     const sg = suggest(e, id);
-    const sets = l?.sets?.[e.id] || Array.from({ length: e.sets }, () => ({ done: false, reps: e.reps, kg: sg.kg }));
+    let sets = l?.sets?.[e.id] || Array.from({ length: e.sets }, () => ({ done: false, reps: e.reps, kg: sg.kg }));
+    if (sets.length < e.sets && !l?.finished) sets = [...sets, ...Array.from({ length: e.sets - sets.length }, () => ({ done: false, reps: e.reps, kg: sets[sets.length - 1]?.kg ?? sg.kg }))];   // the programme got more sets after this workout was opened (2026-12-14)
     const kgNow = sets.find(x => !x.done)?.kg ?? sets[sets.length - 1]?.kg ?? e.kg;
     const complete = sets.length && sets.every(x => x.done);
     const unit = UNIT[e.unit || "reps"];
@@ -2590,7 +2598,7 @@ function generatePlan(a) {
           const mainRest = (a.goal === "Strength" ? Math.max(D.rest, 105) : D.rest) + (old ? 30 : 0);   // 65+: +30 s (Part 1)
           let kg = 0;
           if (e.fixed) kg = e.fixed;
-          else if (e.ratio) { const sx = e.lower ? sexF[1] : sexF[0], raw = e.ratio * bwKg * expF * sx * ageF, step = e.eq === "db" ? 2 : 2.5; kg = Math.max(e.eq === "db" ? 2 : 5, Math.floor(raw / step) * step); }
+          else if (e.ratio) { const sx = e.lower ? sexF[1] : sexF[0], raw = e.ratio * bwKg * expF * sx * ageF, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5; /* machines start on their own step */ kg = Math.max(e.eq === "db" ? 2 : 5, Math.floor(raw / step) * step); }
           if (e.assist) kg = -Math.round(bwKg * 0.3 / 2.5) * 2.5;           // assisted pull-up: start with plenty of help
           const last = xi === g.ex.length - 1;
           const notes = [];
@@ -3129,7 +3137,7 @@ function finalizePlan(P, a) {
 function startKg(a, e, n) {
   const age = obAge(a) || 30, m = obMetric(a), bwKg = Math.max(50, Math.min(100, m.kg || 75));
   const sx = a.sex === "Female" ? [0.6, 0.8] : a.sex === "Male" ? [1, 1] : [0.8, 0.9], expF = { New: 0.6, Some: 1, Experienced: 1.6 }[a.level || "Some"], ageF = age >= 65 ? 0.8 : age >= 50 ? 0.9 : 1;
-  const raw = e.ratio * bwKg * expF * (e.lower ? sx[1] : sx[0]) * ageF, step = e.eq === "db" ? 2 : 2.5;
+  const raw = e.ratio * bwKg * expF * (e.lower ? sx[1] : sx[0]) * ageF, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5;
   let kg = Math.max(e.eq === "db" ? 2 : 5, Math.floor(raw / step) * step);
   if (a.where === "Home" && e.eq === "db") kg = Math.min(a.dbMax || 10, kg);
   if (n && barKg(n)) kg = Math.max(0, kg - barKg(n));      // swap into a barbell lift: what you load, without the bar
@@ -4823,7 +4831,7 @@ document.addEventListener("click", ev => {
     case "kg": {
       const l = ensureLog(S.week, S.wk), arr = l.sets[b.dataset.ex], d = +b.dataset.d;
       const ex = workout(S.week, S.wk).exercises.find(x => x.id === b.dataset.ex) || {};
-      const left = arr.filter(x => !x.done); const lo = +(b.dataset.min || 0); (left.length ? left : arr).forEach(x => x.kg = Math.max(lo, Math.round(((x.kg || 0) + d * stepOf(ex, x.kg || 0, d)) * 100) / 100));
+      const left = arr.filter(x => !x.done); const lo = +(b.dataset.min || 0); (left.length ? left : arr).forEach(x => { const v = Math.round(((x.kg || 0) + d * stepOf(ex, x.kg || 0, d)) * 100) / 100; x.kg = Math.max(lo, onGrid(ex) ? snapKg(ex, v) : v); });
       saveLog(l); render(); break;
     }
     case "finish": { const l = S.logs[logId(S.week, S.wk)]; if (l) { l.finished = true; l.finishedAt = new Date().toISOString(); saveLog(l); S.timer = null; clearInterval(tick); badgeAnnounce();
