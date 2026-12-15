@@ -323,7 +323,7 @@ function generatePlan(a) {
           const mainRest = (a.goal === "Strength" ? Math.max(D.rest, 105) : D.rest) + (old ? 30 : 0);   // 65+: +30 s (Part 1)
           let kg = 0;
           if (e.fixed) kg = e.fixed;
-          else if (e.ratio) { const sx = e.lower ? sexF[1] : sexF[0], raw = e.ratio * bwKg * expF * sx * ageF, step = e.eq === "db" ? 2 : 2.5; kg = Math.max(e.eq === "db" ? 2 : 5, Math.floor(raw / step) * step); }
+          else if (e.ratio) { const sx = e.lower ? sexF[1] : sexF[0], raw = e.ratio * bwKg * expF * sx * ageF, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5; /* machines start on their own step */ kg = Math.max(e.eq === "db" ? 2 : 5, Math.floor(raw / step) * step); }
           if (e.assist) kg = -Math.round(bwKg * 0.3 / 2.5) * 2.5;           // assisted pull-up: start with plenty of help
           const last = xi === g.ex.length - 1;
           const notes = [];
@@ -862,7 +862,7 @@ function finalizePlan(P, a) {
 function startKg(a, e, n) {
   const age = obAge(a) || 30, m = obMetric(a), bwKg = Math.max(50, Math.min(100, m.kg || 75));
   const sx = a.sex === "Female" ? [0.6, 0.8] : a.sex === "Male" ? [1, 1] : [0.8, 0.9], expF = { New: 0.6, Some: 1, Experienced: 1.6 }[a.level || "Some"], ageF = age >= 65 ? 0.8 : age >= 50 ? 0.9 : 1;
-  const raw = e.ratio * bwKg * expF * (e.lower ? sx[1] : sx[0]) * ageF, step = e.eq === "db" ? 2 : 2.5;
+  const raw = e.ratio * bwKg * expF * (e.lower ? sx[1] : sx[0]) * ageF, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5;
   let kg = Math.max(e.eq === "db" ? 2 : 5, Math.floor(raw / step) * step);
   if (a.where === "Home" && e.eq === "db") kg = Math.min(a.dbMax || 10, kg);
   if (n && barKg(n)) kg = Math.max(0, kg - barKg(n));      // swap into a barbell lift: what you load, without the bar
