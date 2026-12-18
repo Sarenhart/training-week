@@ -1627,6 +1627,10 @@ function migrate() {
     p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (onGrid(e) && e.kg != null) e.kg = snapKg(e, e.kg); })));
     p.mig = 12; saveProgram();
   }
+  if (p.mig < 13) {             // 2026-12-15 (Christian): the warm-up sets of machine lifts on the step's grid too
+    p.phases.forEach(ph => Object.values(ph.workouts || {}).forEach(w => (w.exercises || []).forEach(e => { if (onGrid(e) && e.kg != null) e.kg = snapKg(e, e.kg); })));
+    p.mig = 13; saveProgram();
+  }
 }
 function mergeColl(snap, prefix, current) {
   const next = {};
@@ -1706,7 +1710,7 @@ function stepOf(e, kg, dir) { if (!e.inc) return 0; if (isDb(e)) return dir > 0 
 function progStep(e, kg, dir) { if (!e.bw && e.inc && e.inc < 1) return Math.max(e.inc, Math.round(Math.abs(kg) * 0.05 / e.inc) * e.inc); return stepOf(e, kg, dir); }
 function snapKg(e, v) { if (isDb(e)) return v < 10 ? Math.round(v) : 2 * Math.round(v / 2); return Math.round(Math.round(v / e.inc) * e.inc * 100) / 100; }
 // weights on a machine/cable/barbell sit on the step's grid (Christian 2026-12-15: lat pulldown stuck on ,5 with 1 kg steps)
-const onGrid = e => e.inc >= 1 && !e.bw && !isDb(e) && !/^Warm-up sets/.test(e.name || "");
+const onGrid = e => e.inc >= 1 && !e.bw && !isDb({ ...e, name: (e.name || "").replace(/^Warm-up sets: /, "") });   // warm-up sets too (Christian 2026-12-15)
 function suggest(e, id) { const r = suggest0(e, id); if (r && r.kg != null && onGrid(e)) r.kg = snapKg(e, r.kg); return r; }
 function suggest0(e, id) {
   const wm = e.name.match(/^Warm-up sets: (.+)$/);            // warm-up sets follow the lift they warm up: about half its weight
@@ -3046,7 +3050,7 @@ function finalizePlan(P, a) {
         const i = w.exercises.findIndex(x => !isCardioBlock(x) && !isBalanceItem(x) && EX[x.name] && !/hold$|Ankle rocks|stretch|90\/90|rotation/.test(x.name) && w.exercises.indexOf(x) > 0);
         const x = w.exercises[i];
         if (x && !w.exercises.some(y => /^Warm-up sets/.test(y.name))) {
-          const e = EX[x.name] || {}, step = e.eq === "db" ? 2 : 2.5, half = Math.max(e.eq === "db" ? 2 : 5, Math.floor((x.kg || 0) / 2 / step) * step);
+          const e = EX[x.name] || {}, step = e.eq === "db" ? 2 : e.inc >= 1 && e.inc < 2.5 ? e.inc : 2.5, half = Math.max(e.eq === "db" ? 2 : 5, Math.floor((x.kg || 0) / 2 / step) * step);
           const bw = e.bw || e.nokg || x.bw || !x.kg, light = bw || half >= x.kg;              // already at the lightest weight → one easy set
           w.exercises.splice(i, 0, { name: "Warm-up sets: " + x.name, sets: light ? 1 : 2, reps: light ? 6 : 8, kg: bw ? 0 : light ? x.kg : half, rest: 30, inc: x.inc || 0, unit: "reps",
             lib: x.lib || e.lib || x.name, ...(x.bw ? { bw: true } : {}), warmup: true,
@@ -3835,16 +3839,19 @@ function historyInner() {
   });
   h += `</div></div>`;
   const all = Object.values(S.logs).filter(l => stats(l).done > 0).sort((a, b) => b.id.localeCompare(a.id));
-  if (!all.length) return h + `<p class="empty">Logged sets show up here. Tick a set on the Workout tab to start.</p>`;
   const best = {};
+  for (const p of histList()) if (p.key !== progKey() && p.bests) for (const [n, b] of Object.entries(p.bests)) {   // all-time: earlier programmes' best sets too (Christian 2026-12-18)
+    const k = n.toLowerCase(); if (b.kg > 0 && (!best[k] || b.kg > best[k].kg || (b.kg === best[k].kg && b.reps > best[k].reps))) best[k] = { name: n, kg: b.kg, reps: b.reps, date: b.date };
+  }
   all.forEach(l => Object.entries(l.sets || {}).forEach(([id, arr]) => {
     const n = l.names?.[id] || "Exercise", k = n.toLowerCase();
     arr.filter(x => x.done && x.kg > 0).forEach(x => { if (!best[k] || x.kg > best[k].kg || (x.kg === best[k].kg && x.reps > best[k].reps)) best[k] = { name: n, kg: x.kg, reps: x.reps, week: l.week, date: (l.finishedAt || "").slice(0, 10) || l.date }; });
   }));
   const rows = Object.values(best).sort((a, b) => a.name.localeCompare(b.name));
+  if (!all.length && !rows.length) return h + `<p class="empty">Logged sets show up here. Tick a set on the Workout tab to start.</p>`;
   if (rows.length) h += `<h2 class="sec">Heaviest sets</h2><div class="tbl"><table><thead><tr><th>Exercise</th><th class="n">Best</th><th class="n">Date</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${fmt(r.kg)} kg × ${r.reps}</td><td class="n">${r.date ? fullDate(r.date) : "Week " + r.week}</td></tr>`).join("") + `</tbody></table></div>`;
-  h += `<h2 class="sec">Sessions</h2>`;
+  if (all.length) h += `<h2 class="sec">Sessions</h2>`;
   all.forEach(l => { const st = stats(l);
     h += `<div class="hist"><div><div class="d">Week ${l.week} · ${wLabel(l.workout)} · ${shortDate(l.date)}${l.finished ? "" : " · not finished"}</div><div class="t">${esc(l.title)}</div></div><div class="v num">${fmt(st.vol)} kg<small>${st.done}/${st.total} sets</small></div></div>`; });
   return h;
